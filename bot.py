@@ -156,6 +156,12 @@ FAREWELL_AFTER_LETTER = [
     "Пусть всё задуманное обязательно сбудется. До следующего Нового года! ✨",
 ]
 
+SKEPTIC_FAREWELL = (
+    "🐿 Бельчонок: Я тихонько проводил письмо до тебя. "
+    "Дедушка Мороз очень гордится тобой и верит, что теперь ты — настоящий хранитель волшебства. "
+    "Если захочешь ему ответить — пиши, он прочитает. А пока — до встречи в следующем году! 🎄"
+)
+
 # ===== ДАЛЬШЕ КОД НЕ МЕНЯТЬ =====
 sessions = {}
 
@@ -197,7 +203,8 @@ def deliver_letter(user_id, name, age, wish, is_skeptic=False):
     send(user_id, text)
     s = sessions.get(user_id)
     if s is not None and s.get("step") == "waiting_skeptic":
-        pass
+        send(user_id, SKEPTIC_FAREWELL)
+        s["step"] = "skeptic_reply"
     else:
         send(user_id, random.choice(FAREWELL_AFTER_LETTER))
         if s is not None:
@@ -276,6 +283,17 @@ for event in longpoll.listen():
         else:
             send(user_id, "Тише-тише… Дед Мороз как раз дописывает последнюю строчку. "
                           "Ещё чуть-чуть! 🎄")
+    elif s["step"] == "skeptic_reply":
+        agree_phrases = [
+            "хорошо", "ладно", "я помогу", "я согласен", "я буду помощником",
+            "давай помогу", "согласен", "ок", "окей", "да"
+        ]
+        if any(phrase in text.lower() for phrase in agree_phrases):
+            send(user_id, random.choice(BELCHONOK_AGREE).format(name=s.get("name", "")))
+        else:
+            send(user_id, "🐿 Бельчонок: я всё передам Дедушке, он будет очень рад любым твоим словам! "
+                          "До встречи в следующем году! 🎄")
+        s["step"] = "done"
     else:
         if text.lower() in ("привет", "здравствуй", "начать", "ещё", "еще"):
             s["step"] = "start"
