@@ -34,6 +34,7 @@ STICKER_FILES = {
     "hello": "stickers/hi.png",
     "welcome": "stickers/rehi.png",
     "already": "stickers/stop.png",
+    "run": "stickers/ran.png",
 }
 
 STICKER_ATTACHMENTS = {}
@@ -297,7 +298,8 @@ while True:
                     send(user_id, "Звучит как идеальный подарок! 🎧 Сейчас аккуратно всё запишу… ✏️📜")
                     send(user_id, "Готово! Прямо сейчас кладу письмо на стол Деду Морозу. "
                                   "Он берёт перо, поправляет очки и начинает сочинять для тебя поздравление… 🎄 "
-                                  "Подожди немножко — он пишет от руки, чтобы было по-настоящему! 🙂")
+                                  "Подожди немножко — он пишет от руки, чтобы было по-настоящему! 🙂",
+                                  STICKER_ATTACHMENTS.get("run"))
                     delay = random.choice(PAUSE_MINUTES) * 60
                     threading.Timer(delay, deliver_letter,
                                     args=(user_id, s["name"], s.get("age"), text, False)).start()
