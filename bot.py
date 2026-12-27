@@ -38,6 +38,7 @@ STICKER_FILES = {
     "hush": "stickers/ts.png",
     "bye": "stickers/bye.png",
     "write": "stickers/write.png",
+    "ng": "stickers/ng.png",
 }
 
 STICKER_ATTACHMENTS = {}
@@ -235,6 +236,7 @@ def deliver_letter(user_id, name, age, wish, is_skeptic=False):
     else:
         text = make_letter(name, age, wish)
     send(user_id, text)
+    send(user_id, "", STICKER_ATTACHMENTS.get("ng"))
     s = sessions.get(user_id)
     if s is not None and s.get("step") == "waiting_skeptic":
         send(user_id, SKEPTIC_FAREWELL, STICKER_ATTACHMENTS.get("bye"))
