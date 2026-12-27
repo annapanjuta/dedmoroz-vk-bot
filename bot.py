@@ -36,6 +36,7 @@ STICKER_FILES = {
     "already": "stickers/stop.png",
     "run": "stickers/ran.png",
     "hush": "stickers/ts.png",
+    "bye": "stickers/bye.png",
 }
 
 STICKER_ATTACHMENTS = {}
@@ -235,10 +236,10 @@ def deliver_letter(user_id, name, age, wish, is_skeptic=False):
     send(user_id, text)
     s = sessions.get(user_id)
     if s is not None and s.get("step") == "waiting_skeptic":
-        send(user_id, SKEPTIC_FAREWELL)
+        send(user_id, SKEPTIC_FAREWELL, STICKER_ATTACHMENTS.get("bye"))
         s["step"] = "skeptic_reply"
     else:
-        send(user_id, random.choice(FAREWELL_AFTER_LETTER))
+        send(user_id, random.choice(FAREWELL_AFTER_LETTER), STICKER_ATTACHMENTS.get("bye"))
         if s is not None:
             s["step"] = "done"
     remember_name(user_id, name)
@@ -316,7 +317,7 @@ while True:
                     "давай помогу", "согласен", "ок", "окей", "да"
                 ]
                 if any(phrase in text.lower() for phrase in agree_phrases):
-                    send(user_id, random.choice(BELCHONOK_AGREE).format(name=s.get("name", "")))
+                    send(user_id, random.choice(BELCHONOK_AGREE).format(name=s.get("name", "")), STICKER_ATTACHMENTS.get("bye"))
                     s["step"] = "done"
                 else:
                     send(user_id, "Тише-тише… Дед Мороз как раз дописывает последнюю строчку. "
@@ -327,10 +328,11 @@ while True:
                     "давай помогу", "согласен", "ок", "окей", "да"
                 ]
                 if any(phrase in text.lower() for phrase in agree_phrases):
-                    send(user_id, random.choice(BELCHONOK_AGREE).format(name=s.get("name", "")))
+                    send(user_id, random.choice(BELCHONOK_AGREE).format(name=s.get("name", "")), STICKER_ATTACHMENTS.get("bye"))
                 else:
                     send(user_id, "🐿 Бельчонок: я всё передам Дедушке, он будет очень рад любым твоим словам! "
-                                  "До встречи в следующем году! 🎄")
+                                  "До встречи в следующем году! 🎄",
+                                  STICKER_ATTACHMENTS.get("bye"))
                 s["step"] = "done"
             else:
                 if text.lower() in ("привет", "здравствуй", "начать", "ещё", "еще"):
