@@ -37,6 +37,7 @@ STICKER_FILES = {
     "run": "stickers/ran.png",
     "hush": "stickers/ts.png",
     "bye": "stickers/bye.png",
+    "write": "stickers/write.png",
 }
 
 STICKER_ATTACHMENTS = {}
@@ -299,10 +300,11 @@ while True:
                 else:
                     s["wish"] = text
                     send(user_id, "Звучит как идеальный подарок! 🎧 Сейчас аккуратно всё запишу… ✏️📜")
-                    send(user_id, "Готово! Прямо сейчас кладу письмо на стол Деду Морозу. "
-                                  "Он берёт перо, поправляет очки и начинает сочинять для тебя поздравление… 🎄 "
-                                  "Подожди немножко — он пишет от руки, чтобы было по-настоящему! 🙂",
+                    send(user_id, "Готово! Прямо сейчас кладу письмо на стол Деду Морозу. 🎄",
                                   STICKER_ATTACHMENTS.get("run"))
+                    send(user_id, "Он берёт перо, поправляет очки и начинает сочинять для тебя поздравление… "
+                                  "Подожди немножко — он пишет от руки, чтобы было по-настоящему! 🙂",
+                                  STICKER_ATTACHMENTS.get("write"))
                     delay = random.choice(PAUSE_MINUTES) * 60
                     threading.Timer(delay, deliver_letter,
                                     args=(user_id, s["name"], s.get("age"), text, False)).start()
