@@ -2,16 +2,18 @@ import random
 import threading
 import json
 import os
+import time
+import requests
 from datetime import datetime
+
 import vk_api
 from vk_api.bot_longpoll import VkBotLongPoll, VkBotEventType
 from vk_api.utils import get_random_id
+from vk_api.upload import VkUpload
 
-import os
-
-# Бот сначала попробует взять токен из настроек хостинга (Bothost), 
+# Бот сначала попробует взять токен из настроек хостинга (BotHost),
 # и только если там пусто — возьмёт запасной (который ты вставишь ниже)
-TOKEN = os.getenv("TOKEN") or "vk1.a.fwYAJCRsX1xIlN5P0vcQY8dDxgyEiSFltnmshyEBQBeljPQTw0SodmBdyPnAMYnjOXQ64psMZXIh8tF_a0uFklnXU1ELOzEhd65cNHln4sT_878Ly_YZc-xRxYViVKh4GpDNtOl2oaOU1VUbMaEOOFK0rX8PfXb2wgy2Iet-oQh1T4JA8Ei5HIze6ndcqDBljXrA4iBvyxrwcQPUm9CGgQ"
+TOKEN = os.getenv("TOKEN") or "СЮДА_ВСТАВЬ_СВОЙ_ТОКЕН_ИЗ_ПРЕДЫДУЩЕЙ_ВЕРСИИ"
 GROUP_ID = 244482839
 # Ссылка на твою группу — обязательно вставь сюда свою!
 GROUP_LINK = "https://vk.ru/po4ta_ng"  # <-- ЗАМЕНИ НА СВОЮ ССЫЛКУ
@@ -24,6 +26,25 @@ RESET_DAYS = 210
 vk_session = vk_api.VkApi(token=TOKEN)
 vk = vk_session.get_api()
 longpoll = VkBotLongPoll(vk_session, GROUP_ID)
+
+# ===== СТИКЕРЫ =====
+upload = VkUpload(vk_session)
+
+STICKER_FILES = {
+    "hello": "stickers/hi.png",
+}
+
+STICKER_ATTACHMENTS = {}
+
+def upload_stickers():
+    for key, path in STICKER_FILES.items():
+        try:
+            photos = upload.photo_messages(path)
+            STICKER_ATTACHMENTS[key] = f"photo{photos[0]['owner_id']}_{photos[0]['id']}"
+        except Exception as e:
+            print("ОШИБКА ЗАГРУЗКИ СТИКЕРА:", key, e)
+
+upload_stickers()
 
 # ===== ПАМЯТЬ МЕЖДУ ЗАПУСКАМИ =====
 
@@ -165,8 +186,11 @@ SKEPTIC_FAREWELL = (
 # ===== ДАЛЬШЕ КОД НЕ МЕНЯТЬ =====
 sessions = {}
 
-def send(user_id, text):
-    vk.messages.send(user_id=user_id, random_id=get_random_id(), message=text)
+def send(user_id, text, attachment=None):
+    params = dict(user_id=user_id, random_id=get_random_id(), message=text)
+    if attachment:
+        params["attachment"] = attachment
+    vk.messages.send(**params)
 
 def parse_age(text):
     digits = {"ноль": 0, "один": 1, "два": 2, "три": 3, "четыре": 4, "пять": 5,
@@ -211,93 +235,102 @@ def deliver_letter(user_id, name, age, wish, is_skeptic=False):
             s["step"] = "done"
     remember_name(user_id, name)
 
-for event in longpoll.listen():
-    if event.type != VkBotEventType.MESSAGE_NEW:
+# ===== ГЛАВНЫЙ ЦИКЛ (неубиваемый: переживает обрывы сети) =====
+while True:
+    try:
+        for event in longpoll.listen():
+            if event.type != VkBotEventType.MESSAGE_NEW:
+                continue
+            msg = event.obj.message
+            user_id = msg["from_id"]
+            text = msg["text"].strip()
+
+            # ===== ГЛАВНАЯ ПРОВЕРКА: ПОДПИСКА НА ГРУППУ =====
+
+            # ================================================
+
+            s = sessions.setdefault(user_id, {"step": "start"})
+
+            if s["step"] == "start":
+                send(user_id, random.choice(HELLO_YOUNG), STICKER_ATTACHMENTS.get("hello"))
+                s["step"] = "name"
+            elif s["step"] == "name":
+                rec = find_name(user_id, text)
+                if rec and months_passed(rec) < RESET_DAYS:
+                    send(user_id, random.choice(ALREADY_WROTE).format(name=text))
+                    s["step"] = "name"
+                elif rec:
+                    send(user_id, random.choice(WELCOME_BACK).format(name=text))
+                    s["name"] = text
+                    s["step"] = "age"
+                else:
+                    s["name"] = text
+                    send(user_id, f"{text}! Красивое имя 🐿 А сколько тебе лет?")
+                    s["step"] = "age"
+            elif s["step"] == "age":
+                age = parse_age(text)
+                if age is None:
+                    send(user_id, "Ой, я маленький и не понял 🙂 Напиши, пожалуйста, просто цифрой, сколько тебе лет.")
+                    continue
+                s["age"] = age
+                send(user_id, "Записал! А теперь скажи Бельчонку: что ты хочешь получить на Новый год?")
+                s["step"] = "wish"
+            elif s["step"] == "wish":
+                wish_text = text.lower()
+
+                if any(phrase in wish_text for phrase in ["не верю", "я не верю", "не верю в деда мороза", "ты не настоящий"]):
+                    send(user_id, "🐿 Бельчонок: Тише… я сейчас тихонько пошепчу Деду Морозу. "
+                                  "Он очень хотел бы тебе кое‑что сказать — не как про сказку, а как про самое настоящее волшебство. "
+                                  "Подожди минутку, он берёт перо… 🎄")
+                    delay = random.choice(PAUSE_MINUTES) * 60
+                    threading.Timer(delay, deliver_letter,
+                                    args=(user_id, s["name"], s.get("age"), text, True)).start()
+                    s["step"] = "waiting_skeptic"
+                else:
+                    s["wish"] = text
+                    send(user_id, "Звучит как идеальный подарок! 🎧 Сейчас аккуратно всё запишу… ✏️📜")
+                    send(user_id, "Готово! Прямо сейчас кладу письмо на стол Деду Морозу. "
+                                  "Он берёт перо, поправляет очки и начинает сочинять для тебя поздравление… 🎄 "
+                                  "Подожди немножко — он пишет от руки, чтобы было по-настоящему! 🙂")
+                    delay = random.choice(PAUSE_MINUTES) * 60
+                    threading.Timer(delay, deliver_letter,
+                                    args=(user_id, s["name"], s.get("age"), text, False)).start()
+                    s["step"] = "waiting"
+            elif s["step"] == "waiting":
+                send(user_id, "Тише-тише… Дед Мороз как раз выводит строчку про твой подарок. "
+                              "Ещё чуть-чуть, и он допишет! 🙂")
+            elif s["step"] == "waiting_skeptic":
+                agree_phrases = [
+                    "хорошо", "ладно", "я помогу", "я согласен", "я буду помощником",
+                    "давай помогу", "согласен", "ок", "окей", "да"
+                ]
+                if any(phrase in text.lower() for phrase in agree_phrases):
+                    send(user_id, random.choice(BELCHONOK_AGREE).format(name=s.get("name", "")))
+                    s["step"] = "done"
+                else:
+                    send(user_id, "Тише-тише… Дед Мороз как раз дописывает последнюю строчку. "
+                                  "Ещё чуть-чуть! 🎄")
+            elif s["step"] == "skeptic_reply":
+                agree_phrases = [
+                    "хорошо", "ладно", "я помогу", "я согласен", "я буду помощником",
+                    "давай помогу", "согласен", "ок", "окей", "да"
+                ]
+                if any(phrase in text.lower() for phrase in agree_phrases):
+                    send(user_id, random.choice(BELCHONOK_AGREE).format(name=s.get("name", "")))
+                else:
+                    send(user_id, "🐿 Бельчонок: я всё передам Дедушке, он будет очень рад любым твоим словам! "
+                                  "До встречи в следующем году! 🎄")
+                s["step"] = "done"
+            else:
+                if text.lower() in ("привет", "здравствуй", "начать", "ещё", "еще"):
+                    s["step"] = "start"
+                    send(user_id, random.choice(HELLO_YOUNG), STICKER_ATTACHMENTS.get("hello"))
+                else:
+                    send(user_id, "Бельчонок уже передал твоё письмо Деду Морозу 🙂 "
+                                  "Напиши «привет», чтобы сочинить новое!")
+    except requests.exceptions.ReadTimeout:
+        # Сеть моргнула — просто продолжаем слушать дальше
         continue
-    msg = event.obj.message
-    user_id = msg["from_id"]
-    text = msg["text"].strip()
-
-    # ===== ГЛАВНАЯ ПРОВЕРКА: ПОДПИСКА НА ГРУППУ =====
-   
-    # ================================================
-
-    s = sessions.setdefault(user_id, {"step": "start"})
-
-    if s["step"] == "start":
-        send(user_id, random.choice(HELLO_YOUNG))
-        s["step"] = "name"
-    elif s["step"] == "name":
-        rec = find_name(user_id, text)
-        if rec and months_passed(rec) < RESET_DAYS:
-            send(user_id, random.choice(ALREADY_WROTE).format(name=text))
-            s["step"] = "name"
-        elif rec:
-            send(user_id, random.choice(WELCOME_BACK).format(name=text))
-            s["name"] = text
-            s["step"] = "age"
-        else:
-            s["name"] = text
-            send(user_id, f"{text}! Красивое имя 🐿 А сколько тебе лет?")
-            s["step"] = "age"
-    elif s["step"] == "age":
-        age = parse_age(text)
-        if age is None:
-            send(user_id, "Ой, я маленький и не понял 🙂 Напиши, пожалуйста, просто цифрой, сколько тебе лет.")
-            continue
-        s["age"] = age
-        send(user_id, "Записал! А теперь скажи Бельчонку: что ты хочешь получить на Новый год?")
-        s["step"] = "wish"
-    elif s["step"] == "wish":
-        wish_text = text.lower()
-
-        if any(phrase in wish_text for phrase in ["не верю", "я не верю", "не верю в деда мороза", "ты не настоящий"]):
-            send(user_id, "🐿 Бельчонок: Тише… я сейчас тихонько пошепчу Деду Морозу. "
-                          "Он очень хотел бы тебе кое‑что сказать — не как про сказку, а как про самое настоящее волшебство. "
-                          "Подожди минутку, он берёт перо… 🎄")
-            delay = random.choice(PAUSE_MINUTES) * 60
-            threading.Timer(delay, deliver_letter,
-                            args=(user_id, s["name"], s.get("age"), text, True)).start()
-            s["step"] = "waiting_skeptic"
-        else:
-            s["wish"] = text
-            send(user_id, "Звучит как идеальный подарок! 🎧 Сейчас аккуратно всё запишу… ✏️📜")
-            send(user_id, "Готово! Прямо сейчас кладу письмо на стол Деду Морозу. "
-                          "Он берёт перо, поправляет очки и начинает сочинять для тебя поздравление… 🎄 "
-                          "Подожди немножко — он пишет от руки, чтобы было по-настоящему! 🙂")
-            delay = random.choice(PAUSE_MINUTES) * 60
-            threading.Timer(delay, deliver_letter,
-                            args=(user_id, s["name"], s.get("age"), text, False)).start()
-            s["step"] = "waiting"
-    elif s["step"] == "waiting":
-        send(user_id, "Тише-тише… Дед Мороз как раз выводит строчку про твой подарок. "
-                      "Ещё чуть-чуть, и он допишет! 🙂")
-    elif s["step"] == "waiting_skeptic":
-        agree_phrases = [
-            "хорошо", "ладно", "я помогу", "я согласен", "я буду помощником",
-            "давай помогу", "согласен", "ок", "окей", "да"
-        ]
-        if any(phrase in text.lower() for phrase in agree_phrases):
-            send(user_id, random.choice(BELCHONOK_AGREE).format(name=s.get("name", "")))
-            s["step"] = "done"
-        else:
-            send(user_id, "Тише-тише… Дед Мороз как раз дописывает последнюю строчку. "
-                          "Ещё чуть-чуть! 🎄")
-    elif s["step"] == "skeptic_reply":
-        agree_phrases = [
-            "хорошо", "ладно", "я помогу", "я согласен", "я буду помощником",
-            "давай помогу", "согласен", "ок", "окей", "да"
-        ]
-        if any(phrase in text.lower() for phrase in agree_phrases):
-            send(user_id, random.choice(BELCHONOK_AGREE).format(name=s.get("name", "")))
-        else:
-            send(user_id, "🐿 Бельчонок: я всё передам Дедушке, он будет очень рад любым твоим словам! "
-                          "До встречи в следующем году! 🎄")
-        s["step"] = "done"
-    else:
-        if text.lower() in ("привет", "здравствуй", "начать", "ещё", "еще"):
-            s["step"] = "start"
-            send(user_id, random.choice(HELLO_YOUNG))
-        else:
-            send(user_id, "Бельчонок уже передал твоё письмо Деду Морозу 🙂 "
-                          "Напиши «привет», чтобы сочинить новое!")
+    except Exception as e:
+        print("СБОЙ ЦИКЛА:", e)
+        time.sleep(5)
