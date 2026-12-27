@@ -28,11 +28,11 @@ vk = vk_session.get_api()
 longpoll = VkBotLongPoll(vk_session, GROUP_ID)
 
 # ===== СТИКЕРЫ =====
-# ===== СТИКЕРЫ =====
 upload = VkUpload(vk_session)
 
 STICKER_FILES = {
     "hello": "stickers/hi.png",
+    "welcome": "stickers/rehi.png",
 }
 
 STICKER_ATTACHMENTS = {}
@@ -265,7 +265,7 @@ while True:
                     send(user_id, random.choice(ALREADY_WROTE).format(name=text))
                     s["step"] = "name"
                 elif rec:
-                    send(user_id, random.choice(WELCOME_BACK).format(name=text))
+                    send(user_id, random.choice(WELCOME_BACK).format(name=text), STICKER_ATTACHMENTS.get("welcome"))
                     s["name"] = text
                     s["step"] = "age"
                 else:
