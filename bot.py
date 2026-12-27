@@ -13,7 +13,7 @@ from vk_api.upload import VkUpload
 
 # Бот сначала попробует взять токен из настроек хостинга (BotHost),
 # и только если там пусто — возьмёт запасной (который ты вставишь ниже)
-TOKEN = os.getenv("TOKEN") or "СЮДА_ВСТАВЬ_СВОЙ_ТОКЕН_ИЗ_ПРЕДЫДУЩЕЙ_ВЕРСИИ"
+TOKEN = os.getenv("TOKEN") or "vk1.a.fwYAJCRsX1xIlN5P0vcQY8dDxgyEiSFltnmshyEBQBeljPQTw0SodmBdyPnAMYnjOXQ64psMZXIh8tF_a0uFklnXU1ELOzEhd65cNHln4sT_878Ly_YZc-xRxYViVKh4GpDNtOl2oaOU1VUbMaEOOFK0rX8PfXb2wgy2Iet-oQh1T4JA8Ei5HIze6ndcqDBljXrA4iBvyxrwcQPUm9CGgQ"
 GROUP_ID = 244482839
 # Ссылка на твою группу — обязательно вставь сюда свою!
 GROUP_LINK = "https://vk.ru/po4ta_ng"  # <-- ЗАМЕНИ НА СВОЮ ССЫЛКУ
