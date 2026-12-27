@@ -28,6 +28,7 @@ vk = vk_session.get_api()
 longpoll = VkBotLongPoll(vk_session, GROUP_ID)
 
 # ===== СТИКЕРЫ =====
+# ===== СТИКЕРЫ =====
 upload = VkUpload(vk_session)
 
 STICKER_FILES = {
@@ -41,10 +42,14 @@ def upload_stickers():
         try:
             photos = upload.photo_messages(path)
             STICKER_ATTACHMENTS[key] = f"photo{photos[0]['owner_id']}_{photos[0]['id']}"
+            print("СТИКЕР ЗАГРУЖЕН:", key, "->", STICKER_ATTACHMENTS[key])
         except Exception as e:
             print("ОШИБКА ЗАГРУЗКИ СТИКЕРА:", key, e)
+            print("Проверь, что файл существует по пути:", path)
 
 upload_stickers()
+print("=== БЕЛЬЧОНОК СТАРТУЕТ. Стикеры:", STICKER_ATTACHMENTS, "===")
+
 
 # ===== ПАМЯТЬ МЕЖДУ ЗАПУСКАМИ =====
 
