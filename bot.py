@@ -35,6 +35,7 @@ STICKER_FILES = {
     "welcome": "stickers/rehi.png",
     "already": "stickers/stop.png",
     "run": "stickers/ran.png",
+    "hush": "stickers/ts.png",
 }
 
 STICKER_ATTACHMENTS = {}
@@ -288,7 +289,8 @@ while True:
                 if any(phrase in wish_text for phrase in ["не верю", "я не верю", "не верю в деда мороза", "ты не настоящий"]):
                     send(user_id, "🐿 Бельчонок: Тише… я сейчас тихонько пошепчу Деду Морозу. "
                                   "Он очень хотел бы тебе кое‑что сказать — не как про сказку, а как про самое настоящее волшебство. "
-                                  "Подожди минутку, он берёт перо… 🎄")
+                                  "Подожди минутку, он берёт перо… 🎄",
+                                  STICKER_ATTACHMENTS.get("hush"))
                     delay = random.choice(PAUSE_MINUTES) * 60
                     threading.Timer(delay, deliver_letter,
                                     args=(user_id, s["name"], s.get("age"), text, True)).start()
@@ -306,7 +308,8 @@ while True:
                     s["step"] = "waiting"
             elif s["step"] == "waiting":
                 send(user_id, "Тише-тише… Дед Мороз как раз выводит строчку про твой подарок. "
-                              "Ещё чуть-чуть, и он допишет! 🙂")
+                              "Ещё чуть-чуть, и он допишет! 🙂",
+                              STICKER_ATTACHMENTS.get("hush"))
             elif s["step"] == "waiting_skeptic":
                 agree_phrases = [
                     "хорошо", "ладно", "я помогу", "я согласен", "я буду помощником",
