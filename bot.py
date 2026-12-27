@@ -33,6 +33,7 @@ upload = VkUpload(vk_session)
 STICKER_FILES = {
     "hello": "stickers/hi.png",
     "welcome": "stickers/rehi.png",
+    "already": "stickers/stop.png",
 }
 
 STICKER_ATTACHMENTS = {}
@@ -262,7 +263,7 @@ while True:
             elif s["step"] == "name":
                 rec = find_name(user_id, text)
                 if rec and months_passed(rec) < RESET_DAYS:
-                    send(user_id, random.choice(ALREADY_WROTE).format(name=text))
+                    send(user_id, random.choice(ALREADY_WROTE).format(name=text), STICKER_ATTACHMENTS.get("already"))
                     s["step"] = "name"
                 elif rec:
                     send(user_id, random.choice(WELCOME_BACK).format(name=text), STICKER_ATTACHMENTS.get("welcome"))
